@@ -1,0 +1,123 @@
+---
+title: "Reproducible Research Course Project 1"
+author: "Yulun Chen"
+date: "2026-07-17"
+output: html_document
+---
+
+```{r}
+# =============================================================================
+# Activity Monitoring Data Analysis – Base R Version (Fixed)
+# No external packages required
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# 1. Load and preprocess the data
+# -----------------------------------------------------------------------------
+
+file_path <- "C:/Users/斯图加特/Desktop/activity.csv"
+activity <- read.csv(file_path, stringsAsFactors = FALSE)
+activity$date <- as.Date(activity$date)
+
+# -----------------------------------------------------------------------------
+# 2. Total steps per day (ignore NAs)
+# -----------------------------------------------------------------------------
+
+daily_steps <- tapply(activity$steps, activity$date, sum, na.rm = TRUE)
+
+png("C:/Users/斯图加特/Desktop/plot1_hist_total_steps.png", width = 480, height = 480)
+hist(daily_steps, breaks = 20, col = "skyblue",
+     main = "Total Number of Steps Each Day (Original)",
+     xlab = "Total Daily Steps", ylab = "Frequency")
+dev.off()
+
+mean_orig <- mean(daily_steps, na.rm = TRUE)
+median_orig <- median(daily_steps, na.rm = TRUE)
+cat("Mean (original):", mean_orig, "\nMedian (original):", median_orig, "\n\n")
+
+# -----------------------------------------------------------------------------
+# 3. Average daily activity pattern
+# -----------------------------------------------------------------------------
+
+interval_avg <- tapply(activity$steps, activity$interval, mean, na.rm = TRUE)
+intervals <- as.numeric(names(interval_avg))
+
+png("C:/Users/斯图加特/Desktop/plot2_avg_daily_pattern.png", width = 480, height = 480)
+plot(intervals, interval_avg, type = "l", col = "blue",
+     xlab = "5-minute interval", ylab = "Average steps",
+     main = "Average Daily Activity Pattern")
+dev.off()
+
+max_avg <- max(interval_avg, na.rm = TRUE)
+max_interval <- as.numeric(names(interval_avg)[which.max(interval_avg)])
+cat("Interval with max avg steps:", max_interval, "(avg =", max_avg, ")\n\n")
+
+# -----------------------------------------------------------------------------
+# 4. Impute missing values
+# -----------------------------------------------------------------------------
+
+total_na <- sum(is.na(activity$steps))
+cat("Total missing values:", total_na, "\n")
+
+activity_imp <- activity
+for (i in 1:nrow(activity_imp)) {
+  if (is.na(activity_imp$steps[i])) {
+    int <- activity_imp$interval[i]
+    activity_imp$steps[i] <- interval_avg[as.character(int)]
+  }
+}
+cat("Remaining NAs after imputation:", sum(is.na(activity_imp$steps)), "\n")
+
+daily_steps_imp <- tapply(activity_imp$steps, activity_imp$date, sum)
+
+png("C:/Users/斯图加特/Desktop/plot3_hist_imputed.png", width = 480, height = 480)
+hist(daily_steps_imp, breaks = 20, col = "lightgreen",
+     main = "Total Steps per Day (Imputed)", xlab = "Total Daily Steps", ylab = "Frequency")
+dev.off()
+
+mean_imp <- mean(daily_steps_imp)
+median_imp <- median(daily_steps_imp)
+cat("Mean (imputed):", mean_imp, "\nMedian (imputed):", median_imp, "\n")
+cat("Mean difference:", mean_imp - mean_orig, "\nMedian difference:", median_imp - median_orig, "\n\n")
+
+# -----------------------------------------------------------------------------
+# 5. Weekday vs weekend patterns (using imputed data)
+# -----------------------------------------------------------------------------
+
+# Create weekday/weekend factor using weekdays()
+weekday_names <- weekdays(activity_imp$date)
+day_type <- ifelse(weekday_names %in% c("Saturday", "Sunday"), "weekend", "weekday")
+activity_imp$day_type <- factor(day_type, levels = c("weekday", "weekend"))
+
+# Use aggregate() to compute mean steps per interval for each day_type
+agg_data <- aggregate(steps ~ interval + day_type, data = activity_imp, FUN = mean)
+
+# Split into weekday and weekend
+wd_data <- agg_data[agg_data$day_type == "weekday", ]
+we_data <- agg_data[agg_data$day_type == "weekend", ]
+
+# Ensure both have data (they should)
+if (nrow(wd_data) == 0 || nrow(we_data) == 0) {
+  warning("One of the groups has no data. Check day_type assignment.")
+} else {
+  # Panel plot using layout
+  png("C:/Users/斯图加特/Desktop/plot4_panel_weekday_weekend.png", width = 640, height = 480)
+  par(mfrow = c(2, 1), mar = c(4, 4, 2, 2))
+  
+  # Weekday
+  plot(wd_data$interval, wd_data$steps, type = "l", col = "darkblue",
+       xlab = "", ylab = "Average steps",
+       main = "Weekday", ylim = c(0, max(agg_data$steps)))
+  
+  # Weekend
+  plot(we_data$interval, we_data$steps, type = "l", col = "darkred",
+       xlab = "5-minute interval", ylab = "Average steps",
+       main = "Weekend", ylim = c(0, max(agg_data$steps)))
+  
+  par(mfrow = c(1, 1))
+  dev.off()
+  cat("Panel plot saved.\n")
+}
+
+cat("All plots have been saved to your Desktop.\n")
+```
