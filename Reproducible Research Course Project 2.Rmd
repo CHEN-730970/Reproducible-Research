@@ -1,0 +1,103 @@
+---
+title: "Reproducible Research Course Project 2"
+author: "Yulun Chen"
+date: "2026-07-17"
+output: html_document
+---
+
+```{r}
+# =============================================================================
+# NOAA Storm Data Analysis – Base R Version
+# Questions:
+# 1. Which event types are most harmful to population health?
+# 2. Which event types have the greatest economic consequences?
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# 1. Read data (large file, may take a few seconds)
+# -----------------------------------------------------------------------------
+
+file_path <- "C:/Users/斯图加特/Desktop/repdata_data_StormData.csv"
+storm <- read.csv(file_path, stringsAsFactors = FALSE)
+
+# Quick look
+dim(storm)
+names(storm)
+
+# -----------------------------------------------------------------------------
+# 2. Clean EVTYPE variable (uppercase, trim whitespace)
+# -----------------------------------------------------------------------------
+
+storm$EVTYPE <- toupper(trimws(storm$EVTYPE))
+
+# -----------------------------------------------------------------------------
+# 3. Convert property and crop damage multipliers to numeric values
+#    PROPDMGEXP and CROPDMGEXP: K = 1e3, M = 1e6, B = 1e9, others = 1
+# -----------------------------------------------------------------------------
+
+# Helper function to convert exponent letters
+convert_exp <- function(exp_char) {
+  exp_char <- toupper(trimws(exp_char))
+  ifelse(exp_char == "K", 1e3,
+         ifelse(exp_char == "M", 1e6,
+                ifelse(exp_char == "B", 1e9, 1)))
+}
+
+storm$prop_mult <- convert_exp(storm$PROPDMGEXP)
+storm$crop_mult <- convert_exp(storm$CROPDMGEXP)
+
+# Calculate actual damage amounts (in dollars)
+storm$prop_damage <- storm$PROPDMG * storm$prop_mult
+storm$crop_damage <- storm$CROPDMG * storm$crop_mult
+storm$total_damage <- storm$prop_damage + storm$crop_damage
+
+# Health impact: fatalities + injuries
+storm$health_impact <- storm$FATALITIES + storm$INJURIES
+
+# -----------------------------------------------------------------------------
+# 4. Aggregate by event type
+# -----------------------------------------------------------------------------
+
+# Health impact
+health_by_type <- tapply(storm$health_impact, storm$EVTYPE, sum, na.rm = TRUE)
+health_sorted <- sort(health_by_type, decreasing = TRUE)
+health_top10 <- head(health_sorted, 10)
+
+# Economic impact (total damage)
+econ_by_type <- tapply(storm$total_damage, storm$EVTYPE, sum, na.rm = TRUE)
+econ_sorted <- sort(econ_by_type, decreasing = TRUE)
+econ_top10 <- head(econ_sorted, 10)
+
+# -----------------------------------------------------------------------------
+# 5. Display results in console
+# -----------------------------------------------------------------------------
+
+cat("\n===== TOP 10 EVENT TYPES BY POPULATION HEALTH IMPACT =====\n")
+print(health_top10)
+
+cat("\n===== TOP 10 EVENT TYPES BY ECONOMIC DAMAGE (in USD) =====\n")
+print(econ_top10)
+
+# -----------------------------------------------------------------------------
+# 6. Create bar plots (base graphics) and save to Desktop
+# -----------------------------------------------------------------------------
+
+# 6.1 Health impact bar plot
+png("C:/Users/斯图加特/Desktop/storm_health_top10.png", width = 640, height = 480)
+par(mar = c(8, 4, 4, 2))
+barplot(health_top10, main = "Top 10 Event Types by Population Health Impact",
+        xlab = "", ylab = "Total Fatalities + Injuries",
+        col = "red", las = 2, cex.names = 0.8)
+dev.off()
+
+# 6.2 Economic damage bar plot (in billions)
+png("C:/Users/斯图加特/Desktop/storm_econ_top10.png", width = 640, height = 480)
+par(mar = c(8, 4, 4, 2))
+barplot(econ_top10 / 1e9, main = "Top 10 Event Types by Economic Damage (in billions USD)",
+        xlab = "", ylab = "Total Damage (billions USD)",
+        col = "blue", las = 2, cex.names = 0.8)
+dev.off()
+
+cat("\nPlots saved to your Desktop: storm_health_top10.png and storm_econ_top10.png\n")
+```
+
